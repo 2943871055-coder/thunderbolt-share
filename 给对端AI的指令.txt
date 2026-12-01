@@ -1,0 +1,71 @@
+﻿================================================================
+ 给 HOST-B 侧 AI 的指令（HOST-A 侧已按此标准完成，请做同样的事）
+ 目标：两台电脑目录结构、共享名、盘符行为完全对称
+================================================================
+
+【HOST-A 侧已固定的参数】
+  HOST-A 雷雳 IPv4 : 169.254.10.10   （静态，/16）
+  HOST-A 雷雳 IPv6 : fe80::1111:2222:3333:4444
+  HOST-A 共享名    : ThunderboltShareFile  （兼容别名 TBShare 同时保留）
+  HOST-A 共享路径  : D:\apps\ThunderboltShare\ThunderboltShareFile
+  HOST-A 共享账号  : tbshare
+  HOST-A 共享口令  : PUT_YOUR_SHARE_PASSWORD
+
+【请在 HOST-B 上完成以下 7 步】
+
+1) 建立目录
+   D:\apps\ThunderboltShare\
+   D:\apps\ThunderboltShare\ThunderboltShareFile\      <- 作为共享根目录
+
+2) 迁移现有共享内容
+   把 C:\TBShare 下的文件【复制】进上述 ThunderboltShareFile 目录。
+   保留 C:\TBShare 原目录，不要删除。
+
+3) 重建 SMB 共享
+   - 共享名：ThunderboltShareFile
+     路径：D:\apps\ThunderboltShare\ThunderboltShareFile
+   - 同时保留旧共享名 TBShare，指向同一路径（兼容别名）
+   - 授权：账号 tbshare 完全控制；NTFS 也授予 tbshare 修改权限
+
+4) 防火墙保持最小放通
+   仅对 HOST-A 地址放通 TCP 445 / 139：
+     169.254.10.10
+     fe80::1111:2222:3333:4444
+   不要使用“来源不受限制”的规则。
+
+5) 停用你之前的开机自启 HTTP 文件服务
+   计划任务 TBFileServer（node tb_http_server.js，端口 18080）
+   该服务无身份验证，属于安全隐患，已无必要。
+
+6) 建立对称的启动脚本
+   目录：D:\apps\ThunderboltShare\
+   需要的文件（可直接从 HOST-A 共享取用，我已放入
+   \\169.254.10.10\ThunderboltShareFile\ToHost-B\_scripts\）：
+     ThunderboltShare.ps1
+     Watchdog-ThunderboltShare.ps1
+     Start-ThunderboltShare.cmd
+     Stop-ThunderboltShare.cmd
+
+   注意：ThunderboltShare.ps1 顶部“本机配置”段必须改成对端视角：
+     $PeerIp         = '169.254.10.10'
+     $PeerShares     = @('ThunderboltShareFile', 'TBShare')
+     $PeerUser       = 'tbshare'
+     $PeerPass       = 'PUT_YOUR_SHARE_PASSWORD'
+     $PreferredDrive = 'Z'
+     $IntervalSec    = 3
+
+   .ps1 文件请保存为 UTF-8 with BOM，否则中文会乱码。
+
+7) 行为要求（与 HOST-A 侧一致）
+   - 未运行脚本时：不显示任何雷雳盘符（不要用 /persistent:yes 做持久映射）
+   - 运行脚本且链路连通：自动出现盘符
+   - 链路断开：盘符自动消失
+   - 脚本退出（含强制关闭窗口）：看护进程负责移除盘符
+
+【完成后请回报】
+  在 \\169.254.10.10\ThunderboltShareFile\FromHost-B\_PEER_DONE.txt 写入：
+    DONE
+    SHARE=<你的共享名>
+    PATH=<你的共享路径>
+    TIME=<完成时间>
+================================================================
